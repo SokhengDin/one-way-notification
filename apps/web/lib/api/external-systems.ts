@@ -11,10 +11,7 @@ export const listExternalSystems = (query: {
     client["external-systems"].listExternalSystems({ query }),
   );
 
-export const addExternalSystem = (payload: {
-  name: string;
-  api_key: string;
-}) =>
+export const addExternalSystem = (payload: { name: string }) =>
   runApi((client) =>
     client["external-systems"].addExternalSystem({ payload }),
   );
@@ -26,7 +23,7 @@ export const getExternalSystemById = (id: string) =>
 
 export const updateExternalSystem = (
   id: string,
-  payload: { name?: string; api_key?: string },
+  payload: { name?: string },
 ) =>
   runApi((client) =>
     client["external-systems"].updateExternalSystem({
@@ -78,4 +75,28 @@ export const addExternalUserLink = (
 export const deleteExternalUserLink = (id: string) =>
   runApi((client) =>
     client["external-systems"].deleteExternalUserLink({ params: { id } }),
+  );
+
+// ---------- users under a system ----------
+
+export const listSystemUsers = (
+  externalSystemId: string,
+  query: { skip?: number; limit?: number; q?: string },
+) =>
+  runApi((client) =>
+    client["external-systems"].listSystemUsers({ params: { externalSystemId }, query }),
+  );
+
+export const addSystemUser = (
+  externalSystemId: string,
+  payload: {
+    external_user_id:  string;
+    name?:             string | null;
+    email?:            string | null;
+    phone?:            string | null;
+    telegram_chat_id?: string | null;
+  },
+) =>
+  runApi((client) =>
+    client["external-systems"].addSystemUser({ params: { externalSystemId }, payload }),
   );

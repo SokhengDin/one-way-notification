@@ -54,12 +54,21 @@ async function selectOption(page: Page, label: string, option: string) {
 test("create an external system", async ({ page }) => {
   await page.goto("/external-systems/new");
   await page.getByLabel("Name").fill(SYSTEM_NAME);
-  await page.getByLabel("API key").fill(`key-${Date.now()}`);
   await page.getByRole("button", { name: "Create system" }).click();
 
-  await expect(page).toHaveURL(/\/external-systems\/[0-9a-f-]{36}$/);
+  await expect(page).toHaveURL(/\/external-systems\/[0-9a-f-]{36}\?issue=1$/);
   await expect(page.getByRole("heading", { name: SYSTEM_NAME })).toBeVisible();
   systemPath = new URL(page.url()).pathname;
+
+  // "Issue key" opens by itself; the key is shown once and must be acknowledged
+  await page.getByRole("button", { name: "Issue key", exact: true }).last().click();
+  const secret = page.getByTestId("issued-api-key");
+  await expect(secret).toHaveText(/^ownk_[0-9A-Za-z]{8}_[0-9A-Za-z]{49}$/);
+  const done = page.getByRole("button", { name: "Done" });
+  await expect(done).toBeDisabled();
+  await page.getByLabel("I've stored this key somewhere safe").check();
+  await done.click();
+  await expect(page.getByText("Active", { exact: true })).toBeVisible();
 
   for (const kind of ["logo", "logo_dark", "icon", "email_header"]) {
     await expect(slot(page, kind)).toContainText("Nothing uploaded.");
@@ -563,17 +572,24 @@ test.describe("sign-in", () => {
 });
 
 test.describe("names instead of ids", () => {
-  test("a user is created with a name and shown by it everywhere", async ({ page }) => {
+  test("a user is added inside their external system and shown by name", async ({ page }) => {
     const name = `Dara E2E ${Date.now()}`;
-    await page.goto("/users/new");
+    await page.goto(`${systemPath}/users/new`);
+    await page.getByLabel("Their id in this system").fill(`cust-${Date.now()}`);
     await page.getByLabel("Name", { exact: true }).fill(name);
-    await page.getByRole("button", { name: "Create user" }).click();
-    await expect(page).toHaveURL(/\/users\/[0-9a-f-]{36}$/);
+    await page.getByLabel("Email").fill(`dara-${Date.now()}@example.com`);
+    await page.getByRole("button", { name: "Add user" }).click();
+    await expect(page).toHaveURL(/\/external-systems\/[0-9a-f-]{36}\/users\/[0-9a-f-]{36}$/);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
 
-    await page.goto("/users");
+    await page.goto(`${systemPath}/users`);
     await page.getByLabel("Search users").fill(name);
     await expect(page.getByRole("link", { name: new RegExp(name) })).toBeVisible();
+  });
+
+  test("old /users links still land on the user", async ({ page }) => {
+    await page.goto("/users");
+    await expect(page).toHaveURL(/\/external-systems$/);
   });
 
   test("clicking anywhere on a row opens it", async ({ page }) => {
@@ -584,14 +600,14 @@ test.describe("names instead of ids", () => {
     await row.locator("td").nth(1).click();
     await expect(page).toHaveURL(/\/notifications\/templates\/[0-9a-f-]{36}$/);
 
-    await page.goto("/users");
+    await page.goto(`${systemPath}/users`);
     await page.locator("main table tbody tr").filter({ has: page.getByRole("link") }).first().locator("td").last().click();
-    await expect(page).toHaveURL(/\/users\/[0-9a-f-]{36}$/);
+    await expect(page).toHaveURL(/\/external-systems\/[0-9a-f-]{36}\/users\/[0-9a-f-]{36}$/);
   });
 
   test("lists show user and system names, not UUIDs", async ({ page }) => {
     const uuid = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/;
-    for (const path of ["/notifications", "/deliveries", "/users", "/notifications/templates", "/external-systems"]) {
+    for (const path of ["/notifications", "/deliveries", `${systemPath}/users`, "/notifications/templates", "/external-systems"]) {
       await page.goto(path);
       await page.waitForLoadState("networkidle");
       expect(await page.locator("main table").innerText(), path).not.toMatch(uuid);
@@ -625,7 +641,7 @@ test("no console errors on the main screens", async ({ page }) => {
 
   for (const path of [
     "/", systemPath, "/notifications/templates", "/notifications/templates/new", "/providers", "/providers/new",
-    "/deliveries", "/notifications", "/notifications/new", "/users",
+    "/deliveries", "/notifications", "/notifications/new", `${systemPath}/users`, `${systemPath}/users/new`,
   ]) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
