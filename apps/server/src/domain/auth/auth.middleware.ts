@@ -5,8 +5,9 @@
 //   POST /api/auth/login      how you get a token
 //   GET  /api/asset/:id       brand images embedded in sent emails
 //   POST /api/notification    when called with X-Api-Key: an external
-//                             system sending. The handler checks the key
-//                             belongs to the system in the payload.
+//   PUT  /api/external-user/:id  system sending, or syncing one of its users.
+//                             The handler resolves the key to its system
+//                             (unknown, revoked or expired keys get 401).
 //   /docs                     the OpenAPI description
 //   OPTIONS                   CORS preflight
 
@@ -26,7 +27,10 @@ export function isPublicRoute(method: string, path: string, headers: Readonly<Re
   if (path === "/api/health") return true;
   if (method === "POST" && path === "/api/auth/login") return true;
   if ((method === "GET" || method === "HEAD") && /^\/api\/asset\/[^/]+$/.test(path)) return true;
-  if (method === "POST" && path === "/api/notification" && headers["x-api-key"]) return true;
+  if (headers["x-api-key"]) {
+    if (method === "POST" && path === "/api/notification") return true;
+    if (method === "PUT" && /^\/api\/external-user\/[^/]+$/.test(path)) return true;
+  }
   return false;
 }
 

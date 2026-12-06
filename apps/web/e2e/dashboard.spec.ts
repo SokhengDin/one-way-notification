@@ -54,12 +54,20 @@ async function selectOption(page: Page, label: string, option: string) {
 test("create an external system", async ({ page }) => {
   await page.goto("/external-systems/new");
   await page.getByLabel("Name").fill(SYSTEM_NAME);
-  await page.getByLabel("API key").fill(`key-${Date.now()}`);
   await page.getByRole("button", { name: "Create system" }).click();
 
   await expect(page).toHaveURL(/\/external-systems\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { name: SYSTEM_NAME })).toBeVisible();
   systemPath = new URL(page.url()).pathname;
+
+  // a new system has no key yet; the server generates one and shows it once
+  await expect(page.getByText("No API keys yet")).toBeVisible();
+  await page.getByRole("button", { name: "Create the first key" }).click();
+  await page.getByRole("dialog").getByLabel("Name").fill("e2e");
+  await page.getByRole("dialog").getByRole("button", { name: "Create key" }).click();
+  await expect(page.getByTestId("new-api-key")).toHaveText(/^ownk_[A-Za-z0-9_-]{43}$/);
+  await page.getByRole("dialog").getByRole("button", { name: "Done" }).click();
+  await expect(page.getByRole("cell", { name: /e2e/ })).toBeVisible();
 
   for (const kind of ["logo", "logo_dark", "icon", "email_header"]) {
     await expect(slot(page, kind)).toContainText("Nothing uploaded.");

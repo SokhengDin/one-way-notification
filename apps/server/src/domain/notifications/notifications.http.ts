@@ -1,14 +1,16 @@
-import { Api, ok } from "@repo/schema";
+import { Api, NotificationUndeliverable, ok, Unauthorized } from "@repo/schema";
 import { Effect, Layer } from "effect";
-import { HttpServerRequest } from "effect/unstable/http";
 import { HttpApiBuilder } from "effect/unstable/httpapi";
+import { apiKeyHeader, requireApiKeySystem } from "../external-systems/api-key-auth";
+import { ExternalSystems } from "../external-systems/external-systems";
 import { Notifications } from "./notifications";
 
 export const NotificationsApiHandlers = HttpApiBuilder.group(
   Api,
   "notifications",
   Effect.fn(function* (handlers) {
-    const notifications = yield* Notifications;
+    const notifications   = yield* Notifications;
+    const externalSystems = yield* ExternalSystems;
 
     return handlers
       // ---------- notification_templates ----------
@@ -53,17 +55,55 @@ export const NotificationsApiHandlers = HttpApiBuilder.group(
       )
       .handle("addNotification", ({ payload }) =>
         Effect.gen(function* () {
-          // External systems authenticate with their API key; the auth
-          // middleware only lets a key-less request through for a signed-in
-          // administrator (the dashboard's "New notification").
-          const request = yield* HttpServerRequest.HttpServerRequest;
-          const apiKey  = (request.headers as Readonly<Record<string, string | undefined>>)["x-api-key"];
-          if (apiKey !== undefined) {
-            yield* notifications.verifySystemApiKey(payload.external_system_id, apiKey);
+          // External systems authenticate with their API key, which also says
+          // who they are; the auth middleware only lets a key-less request
+          // through for a signed-in administrator (the dashboard's "New
+          // notification"), who names the system.
+          const apiKey = yield* apiKeyHeader;
+          const viaKey = apiKey !== undefined;
+
+          let systemId: string;
+          if (viaKey) {
+            systemId = yield* requireApiKeySystem(apiKey);
+            if (payload.external_system_id !== undefined && payload.external_system_id !== systemId) {
+              return yield* new Unauthorized({ message: "X-Api-Key is not valid for this external system" });
+            }
+          } else if (payload.external_system_id !== undefined) {
+            systemId = payload.external_system_id;
+          } else {
+            return yield* new NotificationUndeliverable({ message: "external_system_id: is required" });
           }
-          const data = yield* notifications.addNotification(payload);
+
+          if ((payload.user_id === undefined) === (payload.recipient === undefined)) {
+            return yield* new NotificationUndeliverable({
+              message: "Send either user_id or recipient (with your own external_user_id), not both",
+            });
+          }
+
+          let userId: string;
+          if (payload.recipient !== undefined) {
+            const { external_user_id, ...contacts } = payload.recipient;
+            userId = (yield* externalSystems.upsertExternalUser(systemId, external_user_id, contacts)).user_id;
+          } else {
+            userId = payload.user_id!;
+            // a system only reaches users it is linked to
+            if (viaKey && !(yield* externalSystems.isUserLinked(systemId, userId))) {
+              return yield* new NotificationUndeliverable({
+                message: "user_id: this user isn't linked to your system; send recipient.external_user_id instead",
+              });
+            }
+          }
+
+          const data = yield* notifications.addNotification({
+            external_system_id: systemId,
+            user_id:            userId,
+            event_type:         payload.event_type,
+            payload:            payload.payload,
+            idempotency_key:    payload.idempotency_key,
+            channels:           payload.channels,
+          });
           return ok(data, 201, "Created");
-        }),
+        }).pipe(Effect.provideService(ExternalSystems, externalSystems)),
       )
       .handle("getNotificationById", ({ params }) =>
         notifications
@@ -82,4 +122,4 @@ export const NotificationsApiHandlers = HttpApiBuilder.group(
           .pipe(Effect.map((data) => ok(data))),
       );
   }),
-).pipe(Layer.provide(Notifications.layer));
+).pipe(Layer.provide([Notifications.layer, ExternalSystems.layer]));

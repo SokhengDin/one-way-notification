@@ -1,6 +1,6 @@
 // Dashboard sign-in and the API's access rules.
 import { beforeEach, describe, expect, test } from "bun:test";
-import { addContact, api, createSystem, createTemplate, createUser, resetDb, TEST_ADMIN, testSql } from "./support";
+import { addContact, api, createSystem, createTemplate, createUser, linkUser, resetDb, TEST_ADMIN, testSql } from "./support";
 
 beforeEach(resetDb);
 
@@ -89,13 +89,14 @@ describe("external systems send with their API key", () => {
     await createTemplate({ external_system_id: system.id, event_type: "order.shipped" });
     const user = await createUser("Dara");
     await addContact(user.id, "email", "dara@example.com");
+    await linkUser(system.id, user.id);
     const body = { external_system_id: system.id, user_id: user.id, event_type: "order.shipped", payload: { name: "Dara" } };
     return { system, body };
   }
 
   test("their own key works without a session", async () => {
     const { system, body } = await setup();
-    const res = await api("POST", "/api/notification", body, { token: null, headers: { "x-api-key": `key-${system.name}` } });
+    const res = await api("POST", "/api/notification", body, { token: null, headers: { "x-api-key": system.key } });
     expect(res.status).toBe(200);
   });
 
@@ -103,7 +104,7 @@ describe("external systems send with their API key", () => {
     const { body } = await setup();
     const other = await createSystem();
     expect((await api("POST", "/api/notification", body, { token: null, headers: { "x-api-key": "wrong" } })).status).toBe(401);
-    expect((await api("POST", "/api/notification", body, { token: null, headers: { "x-api-key": `key-${other.name}` } })).status).toBe(401);
+    expect((await api("POST", "/api/notification", body, { token: null, headers: { "x-api-key": other.key } })).status).toBe(401);
     expect((await api("GET", "/api/notification")).json.data.total).toBe(0);
   });
 
@@ -114,6 +115,6 @@ describe("external systems send with their API key", () => {
 
   test("a key opens nothing else", async () => {
     const { system } = await setup();
-    expect((await api("GET", "/api/notification", undefined, { token: null, headers: { "x-api-key": `key-${system.name}` } })).status).toBe(401);
+    expect((await api("GET", "/api/notification", undefined, { token: null, headers: { "x-api-key": system.key } })).status).toBe(401);
   });
 });

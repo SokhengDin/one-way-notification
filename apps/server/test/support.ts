@@ -163,7 +163,7 @@ export async function resetDb() {
     TRUNCATE provider_usage_log, notification_deliveries, notifications,
              notification_templates, brand_assets, channel_providers,
              user_preferences, user_contacts, external_user_links, users,
-             external_systems
+             external_system_api_keys, external_systems
     RESTART IDENTITY CASCADE
   `);
   fakeVault.reset();
@@ -175,10 +175,25 @@ export { sql as testSql };
 
 let counter = 0;
 
+/** A new external system with one working API key (`key`). */
 export async function createSystem(name = `system-${++counter}`) {
-  const res = await api("POST", "/api/external-system", { name, api_key: `key-${name}` });
+  const res = await api("POST", "/api/external-system", { name });
   if (res.status !== 200) throw new Error(`createSystem failed: ${res.status} ${JSON.stringify(res.json)}`);
-  return res.json.data as { id: string; name: string };
+  const system = res.json.data as { id: string; name: string };
+  const key    = await createApiKey(system.id);
+  return { ...system, key: key.key, keyId: key.api_key.id as string };
+}
+
+export async function createApiKey(systemId: string, fields: { name?: string; expires_at?: string | null } = {}) {
+  const res = await api("POST", `/api/external-system/${systemId}/api-key`, { name: "test key", ...fields });
+  if (res.status !== 200) throw new Error(`createApiKey failed: ${res.status} ${JSON.stringify(res.json)}`);
+  return res.json.data as { key: string; api_key: Record<string, unknown> & { id: string } };
+}
+
+export async function linkUser(systemId: string, userId: string, externalUserId = `ext-${++counter}`) {
+  const res = await api("POST", `/api/external-system/${systemId}/link`, { user_id: userId, external_user_id: externalUserId });
+  if (res.status !== 200) throw new Error(`linkUser failed: ${res.status} ${JSON.stringify(res.json)}`);
+  return res.json.data;
 }
 
 export async function createUser(name?: string) {

@@ -126,9 +126,15 @@ export default function NewNotificationPage() {
             onChange={(id) => {
               setExternalSystemId(id);
               setEventType("");
+              setUserId("");
             }}
           />
-          <UserPicker value={userId} onChange={(id) => setUserId(id)} />
+          <UserPicker
+            value={userId}
+            onChange={(id) => setUserId(id)}
+            externalSystemId={externalSystemId}
+            hint={externalSystemId ? "Users linked to this system." : undefined}
+          />
           {externalSystemId && events.length === 0 && !templatesQuery.isLoading ? (
             <p className="text-sm text-muted-foreground">
               This system has no templates yet, so nothing could be sent. Create a template first.

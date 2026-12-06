@@ -7,6 +7,13 @@ export const ExternalSystemRepoOperation = Schema.Literals([
   "listExternalSystems",
   "updateExternalSystem",
   "deleteExternalSystem",
+  // external_system_api_keys
+  "addApiKey",
+  "listApiKeys",
+  "revokeApiKey",
+  "resolveApiKey",
+  "upsertExternalUser",
+  "isUserLinked",
   // external_user_links
   "addExternalUserLink",
   "listExternalUserLinksByUser",
@@ -59,4 +66,21 @@ export class ExternalUserLinkConflict extends Schema.TaggedErrorClass<ExternalUs
     message: Schema.String,
   },
   { httpApiStatus: 409 },
+) {}
+
+export class ApiKeyNotFound extends Schema.TaggedErrorClass<ApiKeyNotFound>()(
+  "ApiKeyNotFound",
+  {
+    id: Schema.String,
+  },
+  { httpApiStatus: 404 },
+) {}
+
+export class ExternalUserInvalid extends Schema.TaggedErrorClass<ExternalUserInvalid>()(
+  "ExternalUserInvalid",
+  {
+    message: Schema.String,
+    issues: Schema.Array(Schema.String),
+  },
+  { httpApiStatus: 422 },
 ) {}

@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Building2 } from "lucide-react";
+import { Building2, KeyRound, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import type { ExternalSystemRecord } from "@repo/schema";
@@ -31,6 +31,21 @@ const columns: ReadonlyArray<DataTableColumn<ExternalSystemRecord>> = [
         {row.name}
       </Link>
     ),
+  },
+  {
+    header: "API keys",
+    cell: (row) =>
+      row.active_key_count === 0 ? (
+        <span className="inline-flex items-center gap-1.5 text-warning-foreground" title="This system can't send until it has a key">
+          <TriangleAlert className="size-3.5" aria-hidden />
+          No key
+        </span>
+      ) : (
+        <span className="inline-flex items-center gap-1.5 tabular-nums">
+          <KeyRound className="size-3.5 text-muted-foreground" aria-hidden />
+          {row.active_key_count} <span className="text-muted-foreground">active</span>
+        </span>
+      ),
   },
   { header: "Templates", cell: (row) => count(row.template_count, "template") },
   { header: "Linked users", cell: (row) => count(row.user_count, "user") },

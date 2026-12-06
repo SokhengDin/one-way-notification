@@ -98,12 +98,27 @@ const DAYS = 45;
 const now  = Date.now();
 const DAY  = 86_400_000;
 
+const demoKeyNames = [] as Array<string>;
+
 await sql.begin(async (tx) => {
   const systems = await tx`
-    INSERT INTO external_systems ${tx(SYSTEMS.map((s) => ({ name: s.name, api_key: `demo-${s.name.toLowerCase().replace(/\W+/g, "-")}` })))}
+    INSERT INTO external_systems ${tx(SYSTEMS.map((s) => ({ name: s.name })))}
     RETURNING id, name
   `;
   const systemId = new Map(systems.map((row: { id: string; name: string }) => [row.name, row.id]));
+
+  // one known key per demo system, e.g. ownk_demo-shop, for trying the API by hand
+  const demoKeys = SYSTEMS.map((s) => {
+    const key = `ownk_${s.name.toLowerCase().replace(/\W+/g, "-")}`;
+    return {
+      external_system_id: systemId.get(s.name),
+      name:               "Demo key",
+      prefix:             key.slice(0, 11),
+      key_hash:           new Bun.CryptoHasher("sha256").update(key).digest("hex"),
+    };
+  });
+  await tx`INSERT INTO external_system_api_keys ${tx(demoKeys)}`;
+  demoKeyNames.push(...SYSTEMS.map((s) => `ownk_${s.name.toLowerCase().replace(/\W+/g, "-")}`));
 
   // every event's template on every channel it uses
   const templates = SYSTEMS.flatMap((system) =>
@@ -244,7 +259,7 @@ await sql.begin(async (tx) => {
   for (let i = 0; i < usage.length; i += 500)         await tx`INSERT INTO provider_usage_log ${tx(usage.slice(i, i + 500))}`;
 
   console.log(
-    `Seeded "${dbName}": ${systems.length} systems, ${templates.length} templates, ${providers.length} providers, ${users.length} users, ` +
+    `Seeded "${dbName}": ${systems.length} systems (API keys: ${demoKeyNames.join(", ")}), ${templates.length} templates, ${providers.length} providers, ${users.length} users, ` +
     `${notifications.length} notifications, ${deliveries.length} deliveries, ${usage.length} provider attempts.`,
   );
 });
