@@ -16,10 +16,14 @@ cp .env.example .env              # set DB_PASS, PROVIDER_SECRET_KEY, SESSION_SE
 docker compose up -d --build
 ```
 
-| Service     | Host port                 | Notes                                            |
-| ----------- | ------------------------- | ------------------------------------------------ |
-| `backend`   | `API_PORT` (3000)         | runs migrations on start, worker in-process      |
-| `dashboard` | `DASHBOARD_PORT` (3001)   | sign in with `ADMIN_EMAIL` / `ADMIN_PASSWORD`    |
+| Service     | Container            | Notes                                            |
+| ----------- | -------------------- | ------------------------------------------------ |
+| `backend`   | `own-api:3000`       | runs migrations on start, worker in-process      |
+| `dashboard` | `own-dashboard:3000` | sign in with `ADMIN_EMAIL` / `ADMIN_PASSWORD`    |
+
+No host ports are published. Both containers join the external Docker network
+`proxy_network` (`docker network create proxy_network` once), and your proxy or
+tunnel reaches them by container name.
 
 Brand assets (logos, icons, email headers) are stored in
 [file-vault](https://github.com/SokhengDin/one-way-file-service): set
@@ -35,8 +39,8 @@ database on the Docker host. To run one in compose, uncomment `postgres` (and
 `depends_on` under `backend`) in `docker-compose.yml` and set `DB_HOST=postgres`.
 Mailpit (test SMTP inbox) and an extra delivery worker are there too, commented out.
 
-Serving the dashboard over plain HTTP on a server IP? Set `COOKIE_SECURE=false`,
-or the browser drops the session cookie. Behind HTTPS leave it `true`.
+Serving the dashboard over plain HTTP? Set `COOKIE_SECURE=false`, or the
+browser drops the session cookie. Behind HTTPS leave it `true`.
 
 Build one image on its own (always from the repo root):
 

@@ -4,8 +4,13 @@
 #   docker compose up -d --build
 #
 # The API applies pending migrations on every start, then serves on :3000
-# inside the network. The dashboard talks to it server-side, so only the
-# dashboard has to be reachable from a browser.
+# inside the network. The dashboard talks to it server-side.
+#
+# No host ports are published: both containers join the external Docker
+# network `proxy_network` (create it once: docker network create proxy_network)
+# and your proxy / tunnel reaches them by container name:
+#   own-dashboard:3000   the ops dashboard
+#   own-api:3000         the API (external systems POST /api/notification)
 #
 # Postgres and the other services below are optional and commented out:
 # point DB_HOST at your own database, or uncomment the `postgres` service.
@@ -42,15 +47,13 @@ services:
     # reach a Postgres running on the Docker host (Linux needs this mapping)
     extra_hosts:
       - "host.docker.internal:host-gateway"
-    # published so external systems can POST /api/notification with their API key
-    ports:
-      - "${API_PORT:-3000}:3000"
-    # To reach file-vault by container name (FILE_VAULT_URL=http://file-vault-backend:8080),
-    # put both backends on one external network, e.g. `docker network create alpha_network`,
-    # add the same to file-vault's backend, and uncomment this plus `networks` at the bottom.
-    # networks:
-    #   - default
-    #   - shared
+    # reached by name on proxy_network, never through a host port; file-vault on the
+    # same network is FILE_VAULT_URL=http://file-vault-backend:8080
+    expose:
+      - "3000"
+    networks:
+      - default
+      - proxy
     # depends_on:
     #   postgres:
     #     condition : service_healthy
@@ -70,8 +73,11 @@ services:
       # false only when the dashboard is served over plain HTTP (no TLS proxy)
       COOKIE_SECURE    : ${COOKIE_SECURE:-true}
       SECURITY_CONTACT : ${SECURITY_CONTACT:-}
-    ports:
-      - "${DASHBOARD_PORT:-3001}:3000"
+    expose:
+      - "3000"
+    networks:
+      - default
+      - proxy
     depends_on:
       backend:
         condition : service_healthy
@@ -89,8 +95,6 @@ services:
   #     POSTGRES_PASSWORD : ${DB_PASS:?set DB_PASS}
   #   volumes:
   #     - pgdata:/var/lib/postgresql/data
-  #   # ports:
-  #   #   - "5432:5432"
   #   healthcheck:
   #     test     : ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-notification_db}"]
   #     interval : 5s
@@ -105,8 +109,12 @@ services:
   #   image          : axllent/mailpit:latest
   #   container_name : own-mailpit
   #   restart        : unless-stopped
-  #   ports:
-  #     - "8025:8025"
+  #   # web inbox on own-mailpit:8025 through your proxy
+  #   expose:
+  #     - "8025"
+  #   networks:
+  #     - default
+  #     - proxy
 
   # ---------- optional: second delivery worker ----------
   # Workers coordinate through row leases (FOR UPDATE SKIP LOCKED), so extra
@@ -114,6 +122,7 @@ services:
   #
   # worker:
   #   image          : one-way-notification-api
+  #   container_name : own-worker
   #   restart        : unless-stopped
   #   env_file       : .env
   #   environment:
@@ -130,7 +139,7 @@ services:
 # volumes:
 #   pgdata:
 
-# networks:
-#   shared:
-#     external : true
-#     name     : ${SHARED_NETWORK:-alpha_network}
+networks:
+  proxy:
+    external : true
+    name     : proxy_network
