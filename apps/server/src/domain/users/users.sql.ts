@@ -62,6 +62,7 @@ export function makeSqlUsersRepo(sql: SqlClient): UserRepoService {
     const { skip, limit } = normalizePagination(input);
     const q       = input.q?.trim() ?? "";
     const pattern = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    const systemId = input.external_system_id ?? null;
 
     const rows = yield* sql<UserRecord & { readonly total_count: number }>`
       SELECT u.id, l.name, l.email, l.display_name, l.channels, u.created_at, u.updated_at, u.deleted_at,
@@ -71,6 +72,9 @@ export function makeSqlUsersRepo(sql: SqlClient): UserRepoService {
       WHERE u.deleted_at IS NULL
         AND (${q} = '' OR l.display_name ILIKE ${pattern} OR l.email ILIKE ${pattern}
              OR l.external_user_id ILIKE ${pattern} OR u.id::text = ${q})
+        AND (${systemId}::uuid IS NULL OR EXISTS (
+              SELECT 1 FROM external_user_links x
+              WHERE x.user_id = u.id AND x.external_system_id = ${systemId}::uuid AND x.deleted_at IS NULL))
       ORDER BY u.created_at DESC
       LIMIT ${limit} OFFSET ${skip}
     `.pipe(mapSqlError("listUsers"));

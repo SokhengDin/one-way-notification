@@ -21,6 +21,8 @@ import {
 } from "../notifications/notifications.errors";
 import { PaginatedData, PaginationQuery } from "../shared/pagination";
 import { Unauthorized } from "../auth/auth.errors";
+import { ExternalRecipient } from "../external-systems/external-systems";
+import { ExternalSystemRepoError, ExternalUserInvalid } from "../external-systems/external-systems.errors";
 import { ApiResponse } from "./response";
 
 export class NotificationsApiGroup extends HttpApiGroup.make("notifications")
@@ -106,8 +108,13 @@ export class NotificationsApiGroup extends HttpApiGroup.make("notifications")
     }),
     HttpApiEndpoint.post("addNotification", "/notification", {
       payload: Schema.Struct({
-        external_system_id: Uuid,
-        user_id: Uuid,
+        // with X-Api-Key it comes from the key (optional, must match if sent);
+        // a signed-in admin names it
+        external_system_id: Schema.optional(Uuid),
+        // the recipient: our user id, or the external system's own user id
+        // (created or updated on the fly, with the contacts given)
+        user_id: Schema.optional(Uuid),
+        recipient: Schema.optional(ExternalRecipient),
         event_type: Schema.String,
         payload: Schema.Record(Schema.String, Schema.Unknown),
         idempotency_key: Schema.optional(Schema.NullOr(Schema.String)),
@@ -115,7 +122,7 @@ export class NotificationsApiGroup extends HttpApiGroup.make("notifications")
         channels: Schema.optional(Schema.Array(channelTypeSchema)),
       }),
       success: ApiResponse(NotificationRecord),
-      error: [NotificationConflict, NotificationUndeliverable, Unauthorized, NotificationRepoError],
+      error: [NotificationConflict, NotificationUndeliverable, Unauthorized, ExternalUserInvalid, ExternalSystemRepoError, NotificationRepoError],
     }),
     HttpApiEndpoint.get("getNotificationById", "/notification/:id", {
       params: { id: Uuid },

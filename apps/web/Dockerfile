@@ -26,6 +26,9 @@ COPY apps/web                                   ./apps/web
 # NEXT_PUBLIC_* values are baked in at build time
 ARG NEXT_PUBLIC_SITE_URL=""
 ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL
+# the API's public URL, for the copy-ready examples on each system's page
+ARG NEXT_PUBLIC_API_URL=""
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 RUN cd apps/web && bun run build
 
 # ---- runtime: minimal, non-root

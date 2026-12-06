@@ -1,12 +1,19 @@
 import { Schema } from "effect";
 import { Uuid } from "../shared/ids";
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/unstable/httpapi";
+import { Unauthorized } from "../auth/auth.errors";
 import {
+  ApiKeyRecord,
+  CreatedApiKey,
   ExternalSystemRecord,
+  ExternalUserInput,
   ExternalUserLinkRecord,
+  ExternalUserRecord,
 } from "../external-systems/external-systems";
 import {
+  ApiKeyNotFound,
   ExternalSystemConflict,
+  ExternalUserInvalid,
   ExternalSystemNotFound,
   ExternalSystemRepoError,
   ExternalUserLinkConflict,
@@ -31,7 +38,6 @@ export class ExternalSystemsApiGroup extends HttpApiGroup.make(
     HttpApiEndpoint.post("addExternalSystem", "/external-system", {
       payload: Schema.Struct({
         name: Schema.String,
-        api_key: Schema.String,
       }),
       success: ApiResponse(ExternalSystemRecord),
       error: [ExternalSystemConflict, ExternalSystemRepoError],
@@ -45,7 +51,6 @@ export class ExternalSystemsApiGroup extends HttpApiGroup.make(
       params: { id: Uuid },
       payload: Schema.Struct({
         name: Schema.optional(Schema.String),
-        api_key: Schema.optional(Schema.String),
       }),
       success: ApiResponse(ExternalSystemRecord),
       error: [
@@ -63,6 +68,36 @@ export class ExternalSystemsApiGroup extends HttpApiGroup.make(
         error: [ExternalSystemNotFound, ExternalSystemRepoError],
       },
     ),
+
+    // ---------- external_system_api_keys ----------
+    HttpApiEndpoint.get("listApiKeys", "/external-system/:id/api-key", {
+      params: { id: Uuid },
+      success: ApiResponse(Schema.Array(ApiKeyRecord)),
+      error: [ExternalSystemNotFound, ExternalSystemRepoError],
+    }),
+    HttpApiEndpoint.post("createApiKey", "/external-system/:id/api-key", {
+      params: { id: Uuid },
+      payload: Schema.Struct({
+        name: Schema.String,
+        // null or absent: never expires
+        expires_at: Schema.optional(Schema.NullOr(Schema.Date)),
+      }),
+      success: ApiResponse(CreatedApiKey),
+      error: [ExternalSystemNotFound, ExternalSystemConflict, ExternalSystemRepoError],
+    }),
+    HttpApiEndpoint.post("revokeApiKey", "/external-system/:id/api-key/:keyId/revoke", {
+      params: { id: Uuid, keyId: Uuid },
+      success: ApiResponse(ApiKeyRecord),
+      error: [ApiKeyNotFound, ExternalSystemRepoError],
+    }),
+
+    // ---------- external users (called by external systems with X-Api-Key) ----------
+    HttpApiEndpoint.put("upsertExternalUser", "/external-user/:externalUserId", {
+      params: { externalUserId: Schema.String },
+      payload: ExternalUserInput,
+      success: ApiResponse(ExternalUserRecord),
+      error: [Unauthorized, ExternalUserInvalid, ExternalSystemRepoError],
+    }),
 
     // ---------- external_user_links ----------
     HttpApiEndpoint.get(

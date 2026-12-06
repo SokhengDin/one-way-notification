@@ -11,10 +11,7 @@ export const listExternalSystems = (query: {
     client["external-systems"].listExternalSystems({ query }),
   );
 
-export const addExternalSystem = (payload: {
-  name: string;
-  api_key: string;
-}) =>
+export const addExternalSystem = (payload: { name: string }) =>
   runApi((client) =>
     client["external-systems"].addExternalSystem({ payload }),
   );
@@ -26,7 +23,7 @@ export const getExternalSystemById = (id: string) =>
 
 export const updateExternalSystem = (
   id: string,
-  payload: { name?: string; api_key?: string },
+  payload: { name?: string },
 ) =>
   runApi((client) =>
     client["external-systems"].updateExternalSystem({
@@ -38,6 +35,26 @@ export const updateExternalSystem = (
 export const deleteExternalSystem = (id: string) =>
   runApi((client) =>
     client["external-systems"].deleteExternalSystem({ params: { id } }),
+  );
+
+// ---------- external_system_api_keys ----------
+
+export const listApiKeys = (id: string) =>
+  runApi((client) =>
+    client["external-systems"].listApiKeys({ params: { id } }),
+  );
+
+export const createApiKey = (
+  id: string,
+  payload: { name: string; expires_at: Date | null },
+) =>
+  runApi((client) =>
+    client["external-systems"].createApiKey({ params: { id }, payload }),
+  );
+
+export const revokeApiKey = (id: string, keyId: string) =>
+  runApi((client) =>
+    client["external-systems"].revokeApiKey({ params: { id, keyId } }),
   );
 
 // ---------- external_user_links ----------

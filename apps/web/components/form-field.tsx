@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from "react";
+import { useId, type ComponentProps, type ReactNode } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -10,6 +10,16 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+
+/**
+ * A unique id per field. Deriving it from the label alone made two "Name"
+ * fields on one page (a form and a dialog) share an id, so the second label
+ * pointed at the first input.
+ */
+function useFieldId(id: string | undefined): string {
+  const generated = useId();
+  return id ?? `field-${generated}`;
+}
 
 interface FieldWrapperProps {
   readonly label: string;
@@ -39,7 +49,7 @@ interface TextFieldProps extends ComponentProps<typeof Input> {
 }
 
 export function TextField({ label, error, hint, id, name, ...props }: TextFieldProps) {
-  const fieldId = id ?? name ?? label;
+  const fieldId = useFieldId(id);
   return (
     <FieldWrapper label={label} htmlFor={fieldId} error={error} hint={hint}>
       <Input id={fieldId} name={name} aria-invalid={!!error} {...props} />
@@ -54,7 +64,7 @@ interface TextAreaFieldProps extends ComponentProps<typeof Textarea> {
 }
 
 export function TextAreaField({ label, error, hint, id, name, className, ...props }: TextAreaFieldProps) {
-  const fieldId = id ?? name ?? label;
+  const fieldId = useFieldId(id);
   return (
     <FieldWrapper label={label} htmlFor={fieldId} error={error} hint={hint}>
       <Textarea
@@ -96,7 +106,7 @@ export function SelectField({
   className,
   hideLabel,
 }: SelectFieldProps) {
-  const fieldId = id ?? label;
+  const fieldId = useFieldId(id);
   return (
     <FieldWrapper label={label} hideLabel={hideLabel} htmlFor={fieldId} error={error} hint={hint}>
       {/* items lets the trigger show the option's label, not its raw value */}
@@ -125,7 +135,7 @@ interface CheckboxFieldProps {
 }
 
 export function CheckboxField({ label, checked, onCheckedChange, id, disabled }: CheckboxFieldProps) {
-  const fieldId = id ?? label;
+  const fieldId = useFieldId(id);
   return (
     <div className="flex items-center gap-2">
       <Checkbox

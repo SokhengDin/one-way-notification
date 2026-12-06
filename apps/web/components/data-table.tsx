@@ -25,7 +25,17 @@ export interface DataTableColumn<T> {
   readonly header: string;
   readonly cell: (row: T) => React.ReactNode;
   readonly className?: string;
+  /** pinned to the right edge, so row actions stay visible when the table scrolls sideways */
+  readonly stickyEnd?: boolean;
 }
+
+// opaque, and matching the row stripes, so scrolled content doesn't show through
+const STICKY_END_CELL = cn(
+  "sticky right-0 z-[1] bg-card shadow-[-1px_0_0_var(--border)]",
+  "in-[tr:nth-child(even)]:bg-[color-mix(in_oklab,var(--color-zinc-50)_60%,var(--card))]",
+  "dark:in-[tr:nth-child(even)]:bg-[color-mix(in_oklab,var(--color-zinc-900)_40%,var(--card))]",
+);
+const STICKY_END_HEAD = "sticky right-0 z-[1] bg-muted shadow-[-1px_0_0_var(--border)]";
 
 export interface PaginatedData<T> {
   readonly items: ReadonlyArray<T>;
@@ -150,7 +160,10 @@ export function DataTable<T>({
             <TableRow className="hover:bg-transparent">
               {showIndex && indexHead}
               {columns.map((column, index) => (
-                <TableHead key={index} className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                <TableHead
+                  key={index}
+                  className={cn("text-xs font-medium tracking-wide text-muted-foreground uppercase", column.stickyEnd && STICKY_END_HEAD)}
+                >
                   {column.header}
                 </TableHead>
               ))}
@@ -186,7 +199,7 @@ export function DataTable<T>({
                     </TableCell>
                   )}
                   {columns.map((column, index) => (
-                    <TableCell key={index} className={column.className}>
+                    <TableCell key={index} className={cn(column.className, column.stickyEnd && STICKY_END_CELL)}>
                       {column.cell(row)}
                     </TableCell>
                   ))}

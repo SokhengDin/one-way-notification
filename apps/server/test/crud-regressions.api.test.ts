@@ -48,10 +48,11 @@ describe("users", () => {
 
 describe("external systems", () => {
   test("create, get, update, list, delete", async () => {
-    const created = await api("POST", "/api/external-system", { name: "shop", api_key: "k1" });
+    const created = await api("POST", "/api/external-system", { name: "shop" });
     expect(created.status).toBe(200);
     const system = created.json.data;
-    expect(system).toMatchObject({ name: "shop", api_key: "k1" });
+    expect(system).toMatchObject({ name: "shop", active_key_count: 0 });
+    expect(system).not.toHaveProperty("api_key");
 
     expect((await api("GET", `/api/external-system/${system.id}`)).json.data.name).toBe("shop");
 
@@ -66,7 +67,7 @@ describe("external systems", () => {
 
   test("duplicate name → 409", async () => {
     await createSystem("dup");
-    expect((await api("POST", "/api/external-system", { name: "dup", api_key: "other" })).status).toBe(409);
+    expect((await api("POST", "/api/external-system", { name: "dup" })).status).toBe(409);
   });
 
   test("user links: add", async () => {

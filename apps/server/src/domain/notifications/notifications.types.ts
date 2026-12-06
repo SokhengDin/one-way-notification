@@ -228,12 +228,6 @@ export interface NotificationsService {
     NotificationRepoError | NotificationConflict | NotificationUndeliverable
   >;
 
-  /** Fails with Unauthorized unless `apiKey` is this external system's key. */
-  readonly verifySystemApiKey: (
-    externalSystemId: string,
-    apiKey: string,
-  ) => Effect.Effect<void, NotificationRepoError | Unauthorized>;
-
   readonly getNotificationById: (
     id: string,
   ) => Effect.Effect<

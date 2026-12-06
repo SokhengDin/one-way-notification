@@ -9,6 +9,7 @@ import { DataTable, type DataTableColumn } from "../../../components/data-table"
 import { AttemptsCell, DeliveryActions, ErrorText } from "../../../components/deliveries";
 import { ProviderLink, SystemLink, UserLink } from "../../../components/entity-links";
 import { IdChip } from "../../../components/id-chip";
+import { MessagePreview } from "../../../components/message-preview";
 import { OutcomeSummary } from "../../../components/notification-outcome";
 import { PageHeader } from "../../../components/page-header";
 import { ChannelBadge, StatusBadge } from "../../../components/status-badge";
@@ -37,13 +38,13 @@ const deliveryColumns: ReadonlyArray<DataTableColumn<DeliveryListItem>> = [
   },
   { header: "Attempts", cell: (row) => <AttemptsCell delivery={row} /> },
   { header: "Provider", cell: (row) => <ProviderLink id={row.provider_id} name={row.provider_name} /> },
-  { header: "Last error", className: "max-w-sm", cell: (row) => <ErrorText text={row.last_error} /> },
+  { header: "Last error", className: "max-w-sm", cell: (row) => <ErrorText text={row.last_error} status={row.status} /> },
   {
     header: "Sent",
     className: "whitespace-nowrap text-muted-foreground",
     cell: (row) => (row.sent_at ? formatDateTime(row.sent_at) : "—"),
   },
-  { header: "", className: "text-right", cell: (row) => <DeliveryActions delivery={row} compact /> },
+  { header: "", className: "text-right", stickyEnd: true, cell: (row) => <DeliveryActions delivery={row} compact /> },
 ];
 
 export default function NotificationDetailPage() {
@@ -130,6 +131,8 @@ export default function NotificationDetailPage() {
           emptyMessage="No deliveries were planned for this notification."
         />
       </Card>
+
+      {notification && <MessagePreview templates={matchingTemplates} payload={notification.payload} />}
     </div>
   );
 }

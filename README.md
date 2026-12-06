@@ -16,10 +16,14 @@ cp .env.example .env              # set DB_PASS, PROVIDER_SECRET_KEY, SESSION_SE
 docker compose up -d --build
 ```
 
-| Service     | Host port                 | Notes                                            |
-| ----------- | ------------------------- | ------------------------------------------------ |
-| `backend`   | `API_PORT` (3000)         | runs migrations on start, worker in-process      |
-| `dashboard` | `DASHBOARD_PORT` (3001)   | sign in with `ADMIN_EMAIL` / `ADMIN_PASSWORD`    |
+| Service     | Container            | Notes                                            |
+| ----------- | -------------------- | ------------------------------------------------ |
+| `backend`   | `own-api:3000`       | runs migrations on start, worker in-process      |
+| `dashboard` | `own-dashboard:3000` | sign in with `ADMIN_EMAIL` / `ADMIN_PASSWORD`    |
+
+No host ports are published. Both containers join the external Docker network
+`proxy_network` (`docker network create proxy_network` once), and your proxy or
+tunnel reaches them by container name.
 
 Brand assets (logos, icons, email headers) are stored in
 [file-vault](https://github.com/SokhengDin/one-way-file-service): set
@@ -35,8 +39,8 @@ database on the Docker host. To run one in compose, uncomment `postgres` (and
 `depends_on` under `backend`) in `docker-compose.yml` and set `DB_HOST=postgres`.
 Mailpit (test SMTP inbox) and an extra delivery worker are there too, commented out.
 
-Serving the dashboard over plain HTTP on a server IP? Set `COOKIE_SECURE=false`,
-or the browser drops the session cookie. Behind HTTPS leave it `true`.
+Serving the dashboard over plain HTTP? Set `COOKIE_SECURE=false`, or the
+browser drops the session cookie. Behind HTTPS leave it `true`.
 
 Build one image on its own (always from the repo root):
 
@@ -44,6 +48,35 @@ Build one image on its own (always from the repo root):
 docker build -f apps/server/Dockerfile -t one-way-notification-api       .
 docker build -f apps/web/Dockerfile    -t one-way-notification-dashboard .
 ```
+
+## Connect an external system
+
+1. In the dashboard, **External systems → New system**, then **Create key**.
+   The server generates the key (`ownk_…`) and shows it once; only a hash is
+   stored. A system can hold several keys, each with an optional expiry, and
+   any of them can be revoked at once. The page also shows when each key was
+   last used.
+2. Add templates for the system's events (Templates).
+3. The system sends with its key and names the recipient by **its own user
+   id**. The first send creates the user here; later sends update the
+   contacts given (`null` removes one).
+
+```bash
+curl -X POST "$PUBLIC_URL/api/notification" \
+  -H "X-Api-Key: $NOTIFY_API_KEY" -H "Content-Type: application/json" \
+  -d '{
+    "event_type": "order.shipped",
+    "recipient": { "external_user_id": "user-1001", "email": "dara@example.com", "phone": "+33612345678" },
+    "payload": { "name": "Dara", "order_id": "A-1042" },
+    "idempotency_key": "A1042"
+  }'
+```
+
+Users can also be synced ahead of time with
+`PUT /api/external-user/<external_user_id>` and the same key. With a key,
+`external_system_id` comes from the key, and `user_id` (our id) only reaches
+users linked to that system. Keys that existed before migration
+`008_api_keys.sql` keep working: they were carried over as hashes.
 
 ## Run locally
 

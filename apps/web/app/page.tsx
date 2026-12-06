@@ -182,7 +182,7 @@ function Totals({ stats }: { readonly stats: StatsOverview }) {
         testId="tile-cost"
         label="Provider cost"
         value={formatCost(totals.cost)}
-        sub={totals.avg_attempts === null ? "As reported by providers" : `${totals.avg_attempts.toFixed(2)} attempts per delivery`}
+        sub={totals.avg_attempts === null ? "USD, as reported by providers" : `USD · ${totals.avg_attempts.toFixed(2)} attempts per delivery`}
       />
     </div>
   );
