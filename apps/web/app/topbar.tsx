@@ -12,6 +12,15 @@ import { currentNav } from "../lib/nav";
 import { useMounted } from "../lib/use-mounted";
 import { cn } from "../lib/utils";
 
+/** The last breadcrumb below a nav item: "New" for create pages, "Contact" for a user's contact, else "Details". */
+function deeperLabel(pathname: string, href: string): string {
+  const rest = pathname.slice(href.length);
+  if (rest === "/new" || rest.endsWith("/new")) return rest.includes("/contacts/") ? "New contact" : "New";
+  if (rest.includes("/contacts/")) return "Contact";
+  if (rest.includes("/deliveries/")) return "Delivery";
+  return "Details";
+}
+
 /** Sticky top bar: where you are (group, page) and who you are (profile menu). */
 export function Topbar({ onMenu }: { onMenu: () => void }) {
   const pathname = usePathname();
@@ -44,7 +53,7 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
             {deeper && (
               <>
                 <Chevron />
-                <span className="truncate font-medium text-zinc-900 dark:text-zinc-100">Details</span>
+                <span className="truncate font-medium text-zinc-900 dark:text-zinc-100">{deeperLabel(pathname, current.href)}</span>
               </>
             )}
           </>

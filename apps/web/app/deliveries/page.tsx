@@ -77,8 +77,8 @@ const columns: ReadonlyArray<DataTableColumn<DeliveryListItem>> = [
   },
   { header: "Attempts", cell: (row) => <AttemptsCell delivery={row} /> },
   { header: "Provider", cell: (row) => <ProviderLink id={row.provider_id} name={row.provider_name} className="text-sm" /> },
-  { header: "Last error", className: "max-w-xs", cell: (row) => <ErrorText text={row.last_error} /> },
-  { header: "", className: "text-right", cell: (row) => <DeliveryActions delivery={row} compact /> },
+  { header: "Last error", className: "max-w-xs", cell: (row) => <ErrorText text={row.last_error} status={row.status} /> },
+  { header: "", className: "text-right", stickyEnd: true, cell: (row) => <DeliveryActions delivery={row} compact /> },
 ];
 
 export default function DeliveriesPage() {

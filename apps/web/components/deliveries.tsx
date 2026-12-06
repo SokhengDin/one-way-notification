@@ -119,10 +119,22 @@ export function AttemptsCell({ delivery }: { delivery: DeliveryListItem }) {
   );
 }
 
-export function ErrorText({ text, className }: { text: string | null; className?: string }) {
+/**
+ * The last error of a delivery. A skipped delivery isn't a failure (the user
+ * has no contact or turned the channel off), so its reason reads as a calm note.
+ */
+export function ErrorText({ text, status, className }: { text: string | null; status?: DeliveryListItem["status"]; className?: string }) {
   if (!text) return <span className="text-muted-foreground">—</span>;
+  const note = status === "skipped" || status === "cancelled";
   return (
-    <span className={cn("line-clamp-2 block w-56 font-mono text-xs whitespace-normal break-words text-destructive", className)} title={text}>
+    <span
+      className={cn(
+        "line-clamp-2 block w-48 text-xs whitespace-normal break-words",
+        note ? "text-muted-foreground" : "font-mono text-destructive",
+        className,
+      )}
+      title={text}
+    >
       {text}
     </span>
   );

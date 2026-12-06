@@ -14,10 +14,16 @@ const percent = new Intl.NumberFormat("en-US", { style: "percent", maximumFracti
 export const formatCount   = (value: number) => integer.format(value);
 export const formatPercent = (value: number | null) => (value === null ? "—" : percent.format(value));
 
+/** Provider prices are reported in US dollars (Twilio, Vonage, SES). */
 export function formatCost(value: string): string {
   const number = Number(value);
   if (!Number.isFinite(number)) return value;
-  return number.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: number !== 0 && number < 1 ? 4 : 2 });
+  return number.toLocaleString("en-US", {
+    style:                 "currency",
+    currency:              "USD",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: number !== 0 && number < 1 ? 4 : 2,
+  });
 }
 
 const shortDate = (iso: string) =>
@@ -60,14 +66,14 @@ function DeltaLine({ current, previous, upIsGood }: { current: number; previous:
   const Icon   = flat ? Minus : change > 0 ? ArrowUpRight : ArrowDownRight;
   return (
     <p
-      className="flex items-center gap-1 whitespace-nowrap text-xs"
+      className="flex flex-wrap items-center gap-x-1 text-xs"
       style={{ color: good === null ? "var(--muted-foreground)" : good ? "var(--viz-up-good)" : "var(--viz-failed)" }}
       title={`Previous period: ${formatCount(previous)}`}
       data-testid="delta"
     >
       <Icon className="size-3.5 shrink-0" aria-hidden="true" />
       <span className="font-medium">{flat ? "0%" : `${change > 0 ? "+" : ""}${percent.format(change)}`}</span>
-      <span className="truncate text-muted-foreground">vs {formatCount(previous)} before</span>
+      <span className="text-muted-foreground">vs {formatCount(previous)} before</span>
     </p>
   );
 }
